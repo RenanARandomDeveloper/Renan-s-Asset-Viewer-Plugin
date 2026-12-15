@@ -1,0 +1,12 @@
+{
+  "id": "renan_asset_viewer_plugin",
+  "supportedversions": [2026003],
+  "weight": 7000,
+  "javaplugin": "net.renan.assetviewerplugin.AssetViewer",
+  "info": {
+    "name": "Renan's Asset Viewer Plugin",
+    "version": "1.0",
+    "description": "3D model viewer (Java, JSON, OBJ, Bedrock), structure (.nbt) viewer and sound player",
+    "author": "Renan"
+  }
+}

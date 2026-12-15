@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta content="default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+          http-equiv="Content-Security-Policy">
+    <title>3D Viewer</title>
+    <link href="viewer.css" rel="stylesheet">
+    <link href="ui.js" rel="modulepreload">
+    <link href="gl.js" rel="modulepreload">
+    <link href="animations.js" rel="modulepreload">
+    <link href="textures.js" rel="modulepreload">
+    <link href="blocks.js" rel="modulepreload">
+    <script src="viewer.js" type="module"></script>
+</head>
+<body>
+<aside id="panel">
+    <input autocomplete="off" id="search" spellcheck="false" type="search">
+    <div id="groups"></div>
+    <div hidden id="empty"></div>
+    <div id="grid"></div>
+    <small hidden id="summary"></small>
+    <div hidden id="blocks"></div>
+    <button id="load"></button>
+</aside>
+<main>
+    <canvas></canvas>
+    <div id="bar">
+        <button id="toggle"></button>
+        <div hidden id="anim">
+            <button id="prev">&#8249;</button>
+            <button aria-haspopup="listbox" id="pick" popovertarget="menu"></button>
+            <button id="next">&#8250;</button>
+        </div>
+        <button hidden id="play"></button>
+        <input hidden id="seek" max="1" min="0" step="any" type="range">
+        <button hidden id="speed"></button>
+    </div>
+    <footer>
+        <div id="tools">
+            <output id="size"></output>
+        </div>
+        <p></p>
+    </footer>
+</main>
+<div id="menu" popover>
+    <input autocomplete="off" id="asearch" spellcheck="false" type="search">
+    <div id="achips"></div>
+    <div hidden id="aempty"></div>
+    <div id="alist" role="listbox"></div>
+</div>
+</body>
+</html>

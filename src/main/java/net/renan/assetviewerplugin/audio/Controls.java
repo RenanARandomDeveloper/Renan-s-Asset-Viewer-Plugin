@@ -1,0 +1,13 @@
+package net.renan.assetviewerplugin.audio;
+
+public final class Controls {
+
+    public volatile int volume = 50;
+    public volatile int pitch = 100;
+    public volatile boolean muted, loop;
+
+    float gain() {
+        float level = volume / 100f;
+        return muted ? 0 : level * level;
+    }
+}
