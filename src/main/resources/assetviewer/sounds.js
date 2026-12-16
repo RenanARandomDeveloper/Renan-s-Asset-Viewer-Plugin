@@ -1,9 +1,10 @@
-import {el, tooltips} from './ui.js';
+import {el, loaded, loading, tooltips} from './ui.js';
 
 tooltips();
 
 const get = async path => (await fetch(path, {cache: 'no-store'})).json();
 const {files, labels} = await get('sounds.json');
+loading(labels.loading);
 
 const icons = {
     play: 'M8 5v14l11-7z',
@@ -92,6 +93,7 @@ function render(next) {
     state = next;
     const sound = state.sound;
     if (!sound) return;
+    if (sound.rate || sound.error) loaded();
     icon(play, sound.playing ? 'pause' : 'play');
     label(play, labels[sound.playing ? 'pause' : 'play']);
     icon(mute, state.muted ? 'muted' : 'mute');

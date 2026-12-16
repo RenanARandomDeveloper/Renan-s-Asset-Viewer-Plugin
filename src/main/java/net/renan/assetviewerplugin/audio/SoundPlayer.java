@@ -58,11 +58,11 @@ public final class SoundPlayer implements AutoCloseable {
     private void run(Path file) {
         try {
             var sound = new Pcm(new OggVorbis(Files.readAllBytes(file)));
+            pcm = sound;
+            Thread.ofPlatform().daemon().name("viewer-decoder").start(() -> sound.decode(() -> closed));
             var format = new AudioFormat(sound.rate, 16, sound.channels, true, false);
             try (var line = AudioSystem.getSourceDataLine(format)) {
                 line.open(format, sound.rate / 10 * format.getFrameSize());
-                pcm = sound;
-                Thread.ofPlatform().daemon().name("viewer-decoder").start(() -> sound.decode(() -> closed));
                 play(sound, line);
             }
         } catch (Exception | LinkageError e) {

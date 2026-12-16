@@ -1,11 +1,19 @@
 package net.renan.assetviewerplugin.minecraft;
 
 import net.renan.assetviewerplugin.util.Log;
+import net.renan.assetviewerplugin.util.Text;
 
+import java.io.IOException;
+import java.lang.ref.SoftReference;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
@@ -18,6 +26,22 @@ public final class AnimationReader {
     private static final Pattern KEYFRAME = Pattern.compile("new\\s+Keyframe\\(\\s*([^,]*),\\s*"
             + "(?:KeyframeAnimations\\s*\\.\\s*)?(\\w+)\\(([^)]*)\\)\\s*,\\s*"
             + "(?:AnimationChannel\\s*\\.\\s*)?Interpolations\\s*\\.\\s*(\\w+)");
+
+    private static final Map<Path, SoftReference<Cached>> CACHE = new ConcurrentHashMap<>();
+
+    public static List<Clip> read(Path file) throws IOException {
+        var attributes = Files.readAttributes(file, BasicFileAttributes.class);
+        long modified = attributes.lastModifiedTime().toMillis(), size = attributes.size();
+        var key = file.toAbsolutePath();
+        var reference = CACHE.get(key);
+        var cached = reference == null ? null : reference.get();
+        if (cached != null && cached.modified == modified && cached.size == size)
+            return cached.clips;
+
+        var clips = read(Text.read(file));
+        CACHE.put(key, new SoftReference<>(new Cached(modified, size, clips)));
+        return clips;
+    }
 
     public static List<Clip> read(String source) {
         var code = JavaModelReader.COMMENT.matcher(source).replaceAll("");
@@ -57,6 +81,9 @@ public final class AnimationReader {
             default -> new double[]{v[0] - 1, v[1] - 1, v[2] - 1};
         };
         return new Key(JavaModelReader.number(m.group(1)), value, m.group(4));
+    }
+
+    private record Cached(long modified, long size, List<Clip> clips) {
     }
 
     public record Key(double time, double[] value, String interpolation) {

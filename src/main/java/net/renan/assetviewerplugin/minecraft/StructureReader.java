@@ -20,6 +20,7 @@ public final class StructureReader {
     private static final Set<String> DEFAULTS = Set.of("false", "none", "0", "north", "bottom", "lower", "straight",
             "y", "floor", "foot", "single");
     private static final double[] SIZE = {16, 16};
+    private static final Set<String> UNUSED = Set.of("nbt", "entities");
     private static final Map<String, Legacy> LEGACY = """
             stone variant
             dirt variant
@@ -69,7 +70,7 @@ public final class StructureReader {
     }
 
     public static Summary read(Path file, BlockAssets assets, Mesh mesh) throws IOException {
-        return new StructureReader(assets, mesh).read(Nbt.read(file));
+        return new StructureReader(assets, mesh).read(Nbt.read(file, UNUSED));
     }
 
     private static List<JsonObject> variants(JsonObject blockstate, Map<String, String> properties) {
@@ -461,28 +462,28 @@ public final class StructureReader {
         for (var part : state.parts) {
             UnaryOperator<Vec> rotate = full ?
                     p -> p.mul(new Vec(1, p.y() > 0 ? 8 / 7d : 1, 1)) : part.rotate;
-            for (var element : part.elements)
-                JsonModelReader.element(element.getAsJsonObject(), mesh, rotate, part.uvLock, SIZE,
-                        face -> hidden(pos, state, part, face) ? null :
-                                texture(part.textures, reference(face)),
-                        face -> face.has("tintindex") || state.fluid ? state.tint : Vec.ONE);
+            for (var element : part.compiled)
+                JsonModelReader.emit(element, mesh, rotate, part.uvLock, face -> hidden(pos, state, part, face),
+                        state.tint, state.fluid);
         }
     }
 
-    private boolean hidden(Pos pos, State state, Part part, JsonObject face) {
-        if (!(face.get("cullface") instanceof JsonPrimitive side))
+    private boolean hidden(Pos pos, State state, Part part, JsonModelReader.Face face) {
+        if (face.cull() == null)
             return false;
-        var direction = switch (side.getAsString()) {
-            case "up" -> new Vec(0, 1, 0);
-            case "down", "bottom" -> new Vec(0, -1, 0);
-            case "north" -> new Vec(0, 0, -1);
-            case "south" -> new Vec(0, 0, 1);
-            case "west" -> new Vec(-1, 0, 0);
-            default -> new Vec(1, 0, 0);
-        };
-        var turned = part.rotate.apply(direction.add(Vec.ONE.scale(0.5))).sub(Vec.ONE.scale(0.5));
-        var next = world.get(new Pos(pos.x + (int) Math.round(turned.x()), pos.y + (int) Math.round(turned.y()),
-                pos.z + (int) Math.round(turned.z())));
+        var offset = part.culling.computeIfAbsent(face.cull(), side -> {
+            var direction = switch (side) {
+                case "up" -> new Vec(0, 1, 0);
+                case "down", "bottom" -> new Vec(0, -1, 0);
+                case "north" -> new Vec(0, 0, -1);
+                case "south" -> new Vec(0, 0, 1);
+                case "west" -> new Vec(-1, 0, 0);
+                default -> new Vec(1, 0, 0);
+            };
+            var turned = part.rotate.apply(direction.add(Vec.ONE.scale(0.5))).sub(Vec.ONE.scale(0.5));
+            return new int[]{(int) Math.round(turned.x()), (int) Math.round(turned.y()), (int) Math.round(turned.z())};
+        });
+        var next = world.get(new Pos(pos.x + offset[0], pos.y + offset[1], pos.z + offset[2]));
         return next != null && next.id.equals(state.id) && (next.occludes || state.translucent);
     }
 
@@ -498,7 +499,14 @@ public final class StructureReader {
     private record Legacy(String property, String suffix) {
     }
 
-    private record Part(JsonArray elements, Map<String, String> textures, UnaryOperator<Vec> rotate, boolean uvLock) {
+    private record Part(JsonArray elements, Map<String, String> textures, UnaryOperator<Vec> rotate, boolean uvLock,
+                        List<JsonModelReader.Element> compiled, Map<String, int[]> culling) {
+
+        Part(JsonArray elements, Map<String, String> textures, UnaryOperator<Vec> rotate, boolean uvLock) {
+            this(elements, textures, rotate, uvLock, elements.asList().stream()
+                    .map(element -> JsonModelReader.compile(element.getAsJsonObject(), SIZE,
+                            face -> texture(textures, reference(face)))).toList(), new HashMap<>());
+        }
     }
 
     private record State(String id, Map<String, String> properties, List<Part> parts, boolean occludes,

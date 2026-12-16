@@ -127,14 +127,6 @@ public final class ModelScene implements Scene {
         closed = true;
     }
 
-    private Prepared prepared() throws Exception {
-        try {
-            return prepared.get(1, TimeUnit.MINUTES);
-        } catch (ExecutionException e) {
-            throw e.getCause() instanceof Exception cause ? cause : e;
-        }
-    }
-
     private Prepared prepare(Object source) throws IOException {
         var skins = new ArrayList<Skin>();
         var mesh = new Mesh();
@@ -215,8 +207,10 @@ public final class ModelScene implements Scene {
 
         var name = path.substring(root.length());
         return switch (name) {
-            case "scene.json" -> new ByteArrayInputStream(prepared().json());
-            case "geometry.bin" -> new ByteArrayInputStream(prepared().geometry());
+            case "scene.json" -> prepared.state() == Future.State.SUCCESS
+                    ? new ByteArrayInputStream(prepared.resultNow().json())
+                    : json(Map.of("loading", L10N.t("plugin.assetviewer.loading")));
+            case "geometry.bin" -> new ByteArrayInputStream(prepared.resultNow().geometry());
             case "loaded.json" -> json(new Loaded(choosing, loaded));
             case "load-texture" -> {
                 if (!choosing) {
@@ -232,7 +226,7 @@ public final class ModelScene implements Scene {
                 boolean clip = indexed.group(1) != null;
                 int index = Integer.parseInt(indexed.group(clip ? 1 : 2));
                 if (clip) {
-                    var clips = prepared().clips();
+                    var clips = prepared.resultNow().clips();
                     yield index < clips.size() ? json(clips.get(index).channels()) : null;
                 }
                 yield index < textures.size() ? new ByteArrayInputStream(textures.get(index).call()) : null;
@@ -249,17 +243,15 @@ public final class ModelScene implements Scene {
         if (files == null)
             return List.of();
 
-        var all = new ArrayList<AnimationReader.Clip>();
-        for (var file : files) {
+        var all = Stream.of(files).parallel().flatMap(file -> {
             var group = file.getName().substring(0, file.getName().length() - ".java".length());
             try {
-                for (var clip : AnimationReader.read(Text.read(file.toPath())))
-                    all.add(clip.in(group));
+                return AnimationReader.read(file.toPath()).stream().map(clip -> clip.in(group));
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read animation {}", group, e);
+                return Stream.<AnimationReader.Clip>empty();
             }
-        }
-
+        }).collect(Collectors.toCollection(ArrayList::new));
         all.sort(Comparator.comparing(AnimationReader.Clip::group, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(AnimationReader.Clip::name, String.CASE_INSENSITIVE_ORDER));
         var matching = all.stream()

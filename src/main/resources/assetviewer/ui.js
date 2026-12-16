@@ -8,6 +8,22 @@ export const el = (tag, props, ...children) => {
     return node;
 };
 
+export function loading(text) {
+    const screen = $('loading');
+    if (screen) screen.lastElementChild.textContent = text;
+}
+
+export const loaded = () => $('loading')?.remove();
+
+export async function poll(url) {
+    for (; ;) {
+        const data = await (await fetch(url, {cache: 'no-store'})).json();
+        if (!data.loading) return data;
+        loading(data.loading);
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+}
+
 export function finder(input, chips, empty, items, allLabel) {
     let group = null;
     const visible = () => [...items()].filter(entry => !entry.tile.hidden);

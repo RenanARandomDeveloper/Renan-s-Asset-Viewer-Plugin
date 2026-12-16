@@ -16,6 +16,33 @@ body {
     display: none !important;
 }
 
+#loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: var(--backgroundColor, #2b2b2b);
+}
+
+#loading i {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #8884;
+    border-top-color: var(--interfaceAccentColor, #93c54b);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        rotate: 1turn;
+    }
+}
+
 main {
     flex: 1;
     min-width: 0;

@@ -1,4 +1,4 @@
-import {$, el, tooltips} from './ui.js';
+import {$, el, loaded, poll, tooltips} from './ui.js';
 import {createGL, STRIDE} from './gl.js';
 import {createPlayer} from './animations.js';
 import {createTexturePanel} from './textures.js';
@@ -12,10 +12,9 @@ const ENTITY = new DOMMatrix().scale(-1 / 16, -1 / 16, 1 / 16).translate(0, -24,
 tooltips();
 
 async function main() {
-    const {gl, mvp, model, entity, opacity, white, mesh, skinTexture} = createGL(canvas, draw);
-    const [scene, vertices] = await Promise.all([
-        fetch('scene.json').then(response => response.json()),
-        fetch('geometry.bin').then(response => response.arrayBuffer()).then(buffer => new Float32Array(buffer))]);
+    const {gl, mvp, model, entity, opacity, white, mesh, skinTexture, load} = createGL(canvas, draw);
+    const scene = await poll('scene.json');
+    const vertices = new Float32Array(await (await fetch('geometry.bin')).arrayBuffer());
     const bones = scene.bones;
     info.textContent = scene.labels.hint;
 
@@ -201,6 +200,14 @@ async function main() {
 
     reset();
     new ResizeObserver(draw).observe(canvas);
+
+    const {texture, materials} = textures.skin;
+    await Promise.all(Object.values(materials ?? [texture]).filter(id => id != null).map(load));
+    draw();
+    requestAnimationFrame(loaded);
 }
 
-main().catch(error => info.textContent = error.message);
+main().catch(error => {
+    loaded();
+    info.textContent = error.message;
+});

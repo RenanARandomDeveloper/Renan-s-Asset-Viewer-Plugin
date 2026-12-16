@@ -9,12 +9,14 @@ import java.util.function.UnaryOperator;
 
 public final class Mesh {
 
-    private static final int STRIDE_BYTES = 8 * Float.BYTES;
-    private final Map<Group, ByteBuffer> groups = new LinkedHashMap<>();
+    private static final int STRIDE = 8;
+    private final Map<Group, Vertices> groups = new LinkedHashMap<>();
     private final List<Bone> bones = new ArrayList<>();
     private int bone = -1;
     private int block = -1;
     private Vec origin = Vec.ZERO;
+    private Group last;
+    private Vertices lastData;
 
     static double shade(Vec[] points) {
         var n = points[1].sub(points[0]).cross(points[2].sub(points[0]));
@@ -22,14 +24,18 @@ public final class Mesh {
         return y >= z && y >= x ? (n.y() > 0 ? 1 : 0.5) : z >= x ? 0.8 : 0.6;
     }
 
-    private static ByteBuffer buffer(int bytes) {
-        return ByteBuffer.allocate(bytes).order(ByteOrder.LITTLE_ENDIAN);
-    }
-
-    private static void vertex(ByteBuffer data, Vec p, double[] uv, Vec color) {
-        data.putFloat((float) p.x()).putFloat((float) p.y()).putFloat((float) p.z())
-                .putFloat((float) uv[0]).putFloat((float) uv[1])
-                .putFloat((float) color.x()).putFloat((float) color.y()).putFloat((float) color.z());
+    private static void vertex(Vertices data, Vec p, double[] uv, Vec color) {
+        var v = data.floats;
+        int i = data.size;
+        v[i] = (float) p.x();
+        v[i + 1] = (float) p.y();
+        v[i + 2] = (float) p.z();
+        v[i + 3] = (float) uv[0];
+        v[i + 4] = (float) uv[1];
+        v[i + 5] = (float) color.x();
+        v[i + 6] = (float) color.y();
+        v[i + 7] = (float) color.z();
+        data.size = i + STRIDE;
     }
 
     private static void lock(Vec[] points, double[][] coords) {
@@ -71,11 +77,13 @@ public final class Mesh {
     }
 
     void polygon(String material, Vec[] points, double[][] uv, Vec color) {
-        var key = new Group(material, bone, block);
-        var data = groups.computeIfAbsent(key, _ -> buffer(64 * STRIDE_BYTES));
+        if (last == null || last.bone != bone || last.block != block || !last.material.equals(material)) {
+            last = new Group(material, bone, block);
+            lastData = groups.computeIfAbsent(last, _ -> new Vertices());
+        }
+        var data = lastData;
+        data.reserve((points.length - 2) * 3 * STRIDE);
         for (int i = 2; i < points.length; i++) {
-            if (data.remaining() < 3 * STRIDE_BYTES)
-                groups.put(key, data = buffer(data.capacity() * 2).put(data.flip()));
             vertex(data, points[0].add(origin), uv[0], color);
             vertex(data, points[i - 1].add(origin), uv[i - 1], color);
             vertex(data, points[i].add(origin), uv[i], color);
@@ -102,11 +110,13 @@ public final class Mesh {
     }
 
     public Geometry build() {
-        var all = buffer(groups.values().stream().mapToInt(ByteBuffer::position).sum());
+        var all = ByteBuffer.allocate(groups.values().stream().mapToInt(data -> data.size).sum() * Float.BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        var floats = all.asFloatBuffer();
         var parts = new ArrayList<Part>();
         groups.forEach((group, data) -> {
-            parts.add(new Part(group.material, group.bone, group.block, all.position() / STRIDE_BYTES, data.position() / STRIDE_BYTES));
-            all.put(data.array(), 0, data.position());
+            parts.add(new Part(group.material, group.bone, group.block, floats.position() / STRIDE, data.size / STRIDE));
+            floats.put(data.floats, 0, data.size);
         });
         return new Geometry(parts, all.array());
     }
@@ -135,5 +145,15 @@ public final class Mesh {
     }
 
     private record Group(String material, int bone, int block) {
+    }
+
+    private static final class Vertices {
+        float[] floats = new float[64 * STRIDE];
+        int size;
+
+        void reserve(int count) {
+            if (size + count > floats.length)
+                floats = Arrays.copyOf(floats, Math.max(floats.length * 2, size + count));
+        }
     }
 }

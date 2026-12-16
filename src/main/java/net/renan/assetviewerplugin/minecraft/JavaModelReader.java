@@ -19,6 +19,8 @@ public final class JavaModelReader {
             "\\.\\s*(texOffs|addBox|mirror|offsetAndRotation|offset|rotation)\\s*\\(");
     private static final Pattern NOISE = Pattern.compile("\\(float\\)|[()\\s]");
     private static final Pattern PI = Pattern.compile("(?:Math|Mth)\\.PI");
+    private static final Pattern NOT_A_NUMBER = Pattern.compile("(?s)\".*|new .*|CubeDeformation.*|true|false");
+    private static final Pattern UP_TO_LAST_SPACE = Pattern.compile("(?s).*\\s");
     private static final Pattern OPERATOR = Pattern.compile("(?<=[*/])|(?=[*/])");
     private static final String PI_VALUE = String.valueOf(Math.PI);
 
@@ -74,14 +76,14 @@ public final class JavaModelReader {
             int bone = mesh.addBone(partName, parent, offset, angles);
             mesh.useBone(bone);
             if (equals >= 0)
-                bones.put(head.substring(0, equals).trim().replaceAll("(?s).*\\s", ""), bone);
+                bones.put(UP_TO_LAST_SPACE.matcher(head.substring(0, equals).trim()).replaceAll(""), bone);
             bones.put(partName, bone);
             cubes.forEach(cube -> emit(mesh, cube, textureSize));
         }
     }
 
     private static Cube cube(List<String> args, double u, double v, boolean mirror) {
-        var numbers = args.stream().filter(a -> !a.matches("(?s)\".*|new .*|CubeDeformation.*|true|false"))
+        var numbers = args.stream().filter(a -> !NOT_A_NUMBER.matcher(a).matches())
                 .mapToDouble(JavaModelReader::number).toArray();
         var grow = args.stream().filter(a -> a.startsWith("new CubeDeformation")).findFirst().map(a -> {
             var g = arguments(a, a.indexOf('(') + 1);
@@ -133,6 +135,14 @@ public final class JavaModelReader {
     }
 
     static double number(String expression) {
+        try {
+            return Double.parseDouble(expression);
+        } catch (NumberFormatException _) {
+            return evaluate(expression);
+        }
+    }
+
+    private static double evaluate(String expression) {
         var tokens = OPERATOR.split(PI.matcher(NOISE.matcher(expression).replaceAll("")).replaceAll(PI_VALUE));
         double value = Double.parseDouble(tokens[0]);
         for (int i = 1; i + 1 < tokens.length; i += 2) {

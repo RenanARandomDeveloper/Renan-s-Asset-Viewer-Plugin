@@ -5,6 +5,7 @@ import module java.desktop;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.chromium.WebView;
 import net.mcreator.ui.dialogs.MCreatorDialog;
+import net.renan.assetviewerplugin.ui.chromium.Bridge;
 import net.renan.assetviewerplugin.ui.chromium.Scene;
 
 public final class ViewerDialog extends MCreatorDialog {
@@ -18,7 +19,7 @@ public final class ViewerDialog extends MCreatorDialog {
         var root = "/assetviewer/" + System.nanoTime() + "/";
         scene = content.create(this, root);
         var view = new WebView("http://mcreator" + root + page);
-        view.addRequestHandler(scene);
+        Bridge.attach(view, scene, root);
         setContentPane(view);
 
         var screen = mcreator.getGraphicsConfiguration().getBounds();

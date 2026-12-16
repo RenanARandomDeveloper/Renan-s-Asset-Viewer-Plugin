@@ -37,6 +37,7 @@ public final class SoundScene implements Scene {
 
     private static Map<String, String> labels() {
         return Map.ofEntries(
+                entry("loading", L10N.t("plugin.assetviewer.loading")),
                 entry("play", L10N.t("plugin.assetviewer.sound.control.play")),
                 entry("pause", L10N.t("plugin.assetviewer.sound.control.pause")),
                 entry("stop", L10N.t("plugin.assetviewer.sound.control.stop")),

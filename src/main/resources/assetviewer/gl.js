@@ -88,24 +88,25 @@ export function createGL(canvas, draw) {
     const missing = pixels(16, (x, y) => (x + y) % 2 ? 150 : 200);
     const white = pixels(1, () => 255);
 
-    const loaded = new Map();
+    const textures = new Map(), requests = new Map();
 
-    function skinTexture(id) {
-        if (id == null) return missing;
-        if (!loaded.has(id)) {
-            loaded.set(id, missing);
-            fetch(id + '.png')
-                .then(response => response.blob())
-                .then(blob => createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}))
-                .then(bitmap => {
-                    loaded.set(id, texture(gl.RGBA, gl.UNSIGNED_BYTE, bitmap));
-                    bitmap.close();
-                    draw();
-                })
-                .catch(error => console.warn('Texture failed to load', error));
-        }
-        return loaded.get(id);
+    function load(id) {
+        if (!requests.has(id)) requests.set(id, fetch(id + '.png')
+            .then(response => response.blob())
+            .then(blob => createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}))
+            .then(bitmap => {
+                textures.set(id, texture(gl.RGBA, gl.UNSIGNED_BYTE, bitmap));
+                bitmap.close();
+                draw();
+            })
+            .catch(error => console.warn('Texture failed to load', error)));
+        return requests.get(id);
     }
 
-    return {gl, mvp, model, entity, opacity, white, mesh, skinTexture};
+    function skinTexture(id) {
+        if (id != null) load(id);
+        return textures.get(id) ?? missing;
+    }
+
+    return {gl, mvp, model, entity, opacity, white, mesh, skinTexture, load};
 }
