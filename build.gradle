@@ -16,22 +16,27 @@ version = new JsonSlurper().parse(file('src/main/resources/plugin.json'))['info'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+tasks.withType(JavaCompile).configureEach {
+    sourceCompatibility = '21'
+    targetCompatibility = '21'
+    options.encoding = 'UTF-8'
+}
+
 configurations {
     implementation.extendsFrom export
 }
 
+def mcreatorProject = project(':MCreator')
+
+mcreatorProject.plugins.withId('idea') {
+    mcreatorProject.idea.project = rootProject.idea.project
+}
+
+evaluationDependsOn(':MCreator')
+
 dependencies {
-    implementation project(':MCreator')
-}
-
-project(':MCreator').plugins.withType(IdeaPlugin).configureEach { ideaPlugin ->
-    ideaPlugin.model.project = rootProject.idea.project
-}
-
-rootProject.project(':MCreator').afterEvaluate { mcreator ->
-    mcreator.configurations.named("implementation").get().dependencies.each { dep ->
-        dependencies.add("implementation", dep)
-    }
+    implementation mcreatorProject.sourceSets.main.output
+    mcreatorProject.configurations.implementation.dependencies.each { add('implementation', it) }
 }
 
 tasks.jar {

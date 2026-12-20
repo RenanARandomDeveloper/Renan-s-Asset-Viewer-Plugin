@@ -1,7 +1,5 @@
 package net.renan.assetviewerplugin.ui.chromium;
 
-import module java.base;
-import module java.desktop;
 import com.google.gson.Gson;
 import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.generator.GeneratorUtils;
@@ -21,7 +19,23 @@ import net.renan.assetviewerplugin.util.Pages;
 import net.renan.assetviewerplugin.util.Text;
 import net.renan.assetviewerplugin.util.math.Vec;
 
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 import java.util.List;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.zip.ZipFile;
 
 import static java.util.Map.entry;
 
@@ -239,7 +253,7 @@ public final class ModelScene implements Scene {
         if (names.isEmpty())
             return List.of();
         var files = workspace.getFolderManager().getModelAnimationsDir()
-                .listFiles((_, name) -> name.endsWith(".java"));
+                .listFiles((dir, name) -> name.endsWith(".java"));
         if (files == null)
             return List.of();
 
@@ -249,7 +263,7 @@ public final class ModelScene implements Scene {
                 return AnimationReader.read(file.toPath()).stream().map(clip -> clip.in(group));
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read animation {}", group, e);
-                return Stream.<AnimationReader.Clip>empty();
+                return Stream.empty();
             }
         }).collect(Collectors.toCollection(ArrayList::new));
         all.sort(Comparator.comparing(AnimationReader.Clip::group, String.CASE_INSENSITIVE_ORDER)

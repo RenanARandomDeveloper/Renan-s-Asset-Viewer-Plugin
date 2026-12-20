@@ -1,6 +1,6 @@
 package net.renan.assetviewerplugin.audio.vorbis;
 
-import module java.base;
+import java.io.IOException;
 
 final class Residue {
     final int type;

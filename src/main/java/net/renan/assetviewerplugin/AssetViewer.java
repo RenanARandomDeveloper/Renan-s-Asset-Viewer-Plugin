@@ -1,7 +1,5 @@
 package net.renan.assetviewerplugin;
 
-import module java.base;
-import module java.desktop;
 import net.mcreator.plugin.JavaPlugin;
 import net.mcreator.plugin.Plugin;
 import net.mcreator.plugin.events.workspace.MCreatorLoadedEvent;
@@ -18,7 +16,15 @@ import net.renan.assetviewerplugin.ui.chromium.SoundScene;
 import net.renan.assetviewerplugin.ui.dialogs.ViewerDialog;
 import net.renan.assetviewerplugin.util.Log;
 
+import javax.swing.*;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 public final class AssetViewer extends JavaPlugin {
 
@@ -63,7 +69,7 @@ public final class AssetViewer extends JavaPlugin {
                         L10N.t("plugin.assetviewer.model.title", name, model.getType().name()), "index.html", 65, 70,
                         (owner, root) -> new ModelScene(owner, mcreator.getWorkspace(), model, root));
                 case SoundElement sound -> new ViewerDialog(mcreator, L10N.t("plugin.assetviewer.sound.title", name),
-                        "sounds.html", 35, 50, (_, root) -> new SoundScene(mcreator.getWorkspace(), sound, root));
+                        "sounds.html", 35, 50, (ignored, root) -> new SoundScene(mcreator.getWorkspace(), sound, root));
                 case String structure -> {
                     var file = new File(mcreator.getFolderManager().getStructuresDir(), structure + ".nbt").toPath();
                     yield !Files.isRegularFile(file) ? null : new ViewerDialog(mcreator,
@@ -76,7 +82,7 @@ public final class AssetViewer extends JavaPlugin {
                 return;
 
             dialog.setVisible(true);
-            dialog.ready().whenComplete((_, error) -> {
+            dialog.ready().whenComplete((ignored, error) -> {
                 if (error != null)
                     SwingUtilities.invokeLater(() -> {
                         dialog.dispose();

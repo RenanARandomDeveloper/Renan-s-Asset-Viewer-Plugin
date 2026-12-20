@@ -79,7 +79,7 @@ public final class Mesh {
     void polygon(String material, Vec[] points, double[][] uv, Vec color) {
         if (last == null || last.bone != bone || last.block != block || !last.material.equals(material)) {
             last = new Group(material, bone, block);
-            lastData = groups.computeIfAbsent(last, _ -> new Vertices());
+            lastData = groups.computeIfAbsent(last, ignored -> new Vertices());
         }
         var data = lastData;
         data.reserve((points.length - 2) * 3 * STRIDE);

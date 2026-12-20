@@ -26,7 +26,7 @@ public final class JsonModelReader {
     public static void read(Path file, Mesh mesh) throws IOException {
         for (var element : elements(Text.json(file), file.getParent(), 0))
             emit(compile(element.getAsJsonObject(), SIZE, face -> face.get("texture") instanceof JsonPrimitive texture ?
-                    texture.getAsString().replace("#", "") : ""), mesh, UnaryOperator.identity(), false, _ -> false,
+                            texture.getAsString().replace("#", "") : ""), mesh, UnaryOperator.identity(), false, ignored -> false,
                     Vec.ONE, false);
     }
 
@@ -56,12 +56,6 @@ public final class JsonModelReader {
             if (!hidden.test(face))
                 mesh.quad(face.material, element.from, element.to, face.side.corners, transform, face.uv, element.size,
                         face.turns, element.shaded, tintAll || face.tinted ? tint : Vec.ONE, uvLock);
-    }
-
-    record Face(Mesh.Face side, String material, double[] uv, int turns, boolean tinted, String cull) {
-    }
-
-    record Element(Vec from, Vec to, UnaryOperator<Vec> own, boolean shaded, double[] size, List<Face> faces) {
     }
 
     private static JsonArray elements(JsonObject model, Path folder, int depth) throws IOException {
@@ -117,5 +111,11 @@ public final class JsonModelReader {
             case WEST -> new double[]{f.z(), 16 - t.y(), t.z(), 16 - f.y()};
             case EAST -> new double[]{16 - t.z(), 16 - t.y(), 16 - f.z(), 16 - f.y()};
         };
+    }
+
+    record Face(Mesh.Face side, String material, double[] uv, int turns, boolean tinted, String cull) {
+    }
+
+    record Element(Vec from, Vec to, UnaryOperator<Vec> own, boolean shaded, double[] size, List<Face> faces) {
     }
 }

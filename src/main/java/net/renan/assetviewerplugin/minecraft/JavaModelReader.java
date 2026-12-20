@@ -137,7 +137,7 @@ public final class JavaModelReader {
     static double number(String expression) {
         try {
             return Double.parseDouble(expression);
-        } catch (NumberFormatException _) {
+        } catch (NumberFormatException ignored) {
             return evaluate(expression);
         }
     }

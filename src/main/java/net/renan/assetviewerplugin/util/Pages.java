@@ -1,6 +1,11 @@
 package net.renan.assetviewerplugin.util;
 
-import module java.base;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 public final class Pages {
 

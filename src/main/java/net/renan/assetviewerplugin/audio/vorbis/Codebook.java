@@ -1,6 +1,7 @@
 package net.renan.assetviewerplugin.audio.vorbis;
 
-import module java.base;
+import java.io.IOException;
+import java.util.Arrays;
 
 import static net.renan.assetviewerplugin.audio.vorbis.Bits.ilog;
 

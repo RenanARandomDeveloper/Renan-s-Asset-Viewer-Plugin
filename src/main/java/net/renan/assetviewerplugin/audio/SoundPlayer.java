@@ -1,9 +1,17 @@
 package net.renan.assetviewerplugin.audio;
 
-import module java.base;
-import module java.desktop;
 import net.renan.assetviewerplugin.audio.vorbis.OggVorbis;
 import net.renan.assetviewerplugin.util.Log;
+
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.SourceDataLine;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class SoundPlayer implements AutoCloseable {
 
@@ -13,11 +21,14 @@ public final class SoundPlayer implements AutoCloseable {
     private volatile boolean paused, closed;
     private volatile double position;
     private volatile String error;
-    private double cursor;
 
     public SoundPlayer(Path file, Controls controls) {
         this.controls = controls;
         Thread.ofPlatform().daemon().name("viewer-sound").start(() -> run(file));
+    }
+
+    private static int queued(SourceDataLine line, int frameSize) {
+        return (line.getBufferSize() - line.available()) / frameSize;
     }
 
     public void toggle() {
@@ -72,57 +83,44 @@ public final class SoundPlayer implements AutoCloseable {
     }
 
     private void play(Pcm sound, SourceDataLine line) throws InterruptedException {
-        int frameSize = line.getFormat().getFrameSize();
-        var buffer = new byte[line.getBufferSize() / frameSize * frameSize];
+        int channels = sound.channels, frameSize = line.getFormat().getFrameSize(), lead = sound.rate / 20;
+        var stretcher = new Stretcher(sound, controls);
+        var chunk = new float[lead * channels];
+        var buffer = new byte[lead * frameSize];
+        var out = ByteBuffer.wrap(buffer).order(ByteOrder.LITTLE_ENDIAN);
+        float ramp = 200f / sound.rate, level = 0;
         while (!closed) {
             int target = seek.getAndSet(-1);
             if (target >= 0) {
                 line.flush();
-                cursor = target;
+                stretcher.seek(target);
+                level = 0;
             }
             if (paused)
                 line.stop();
             else {
                 line.start();
-                int room = Math.min(line.available(), buffer.length) / frameSize;
-                boolean complete = sound.complete();
-                int decoded = sound.frames();
-                line.write(buffer, 0, render(sound, decoded, complete, buffer, room) * frameSize);
-                if (complete && cursor >= decoded) {
-                    if (controls.loop)
-                        cursor = 0;
-                    else {
-                        line.drain();
-                        paused = true;
-                        cursor = 0;
-                    }
+                int room = Math.min(lead - queued(line, frameSize), line.available() / frameSize);
+                int frames = room > 0 ? stretcher.read(chunk, room) : 0;
+                float gain = controls.gain();
+                out.clear();
+                for (int i = 0; i < frames * channels; ) {
+                    level += Math.clamp(gain - level, -ramp, ramp);
+                    for (int c = 0; c < channels; c++, i++)
+                        out.putShort((short) Math.clamp(Math.round(chunk[i] * level), -32768, 32767));
+                }
+                line.write(buffer, 0, frames * frameSize);
+                if (stretcher.ended()) {
+                    line.drain();
+                    paused = true;
+                    stretcher.seek(0);
+                    level = 0;
                 }
             }
-            double queued = (line.getBufferSize() - line.available()) / frameSize * (controls.pitch / 100d);
-            double heard = cursor - queued;
+            double heard = stretcher.position() - queued(line, frameSize) * controls.speed / 100d;
             position = heard >= 0 ? heard : controls.loop ? Math.max(0, heard + sound.length()) : 0;
             Thread.sleep(5);
         }
-    }
-
-    private int render(Pcm sound, int decoded, boolean complete, byte[] buffer, int room) {
-        var samples = sound.samples();
-        int channels = sound.channels, count = 0;
-        float gain = controls.gain();
-        double step = controls.pitch / 100d;
-        var out = ByteBuffer.wrap(buffer).order(ByteOrder.LITTLE_ENDIAN);
-        for (; count < room; count++, cursor += step) {
-            int i = (int) cursor;
-            if (i >= decoded || i + 1 == decoded && !complete)
-                break;
-            int j = Math.min(i + 1, decoded - 1);
-            float t = (float) (cursor - i);
-            for (int c = 0; c < channels; c++) {
-                int a = samples[i * channels + c], b = samples[j * channels + c];
-                out.putShort((short) Math.round((a + (b - a) * t) * gain));
-            }
-        }
-        return count;
     }
 
     public record Status(boolean playing, double position, double length, double decoded, int rate, int channels,

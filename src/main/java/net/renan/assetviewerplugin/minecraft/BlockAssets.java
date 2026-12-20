@@ -46,7 +46,7 @@ public final class BlockAssets implements Closeable {
             try {
                 cached = bytes == null ? new JsonObject() :
                         JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
-            } catch (RuntimeException _) {
+            } catch (RuntimeException ignored) {
                 cached = new JsonObject();
             }
             json.put(key, cached);

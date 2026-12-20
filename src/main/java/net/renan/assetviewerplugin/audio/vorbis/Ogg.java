@@ -1,6 +1,11 @@
 package net.renan.assetviewerplugin.audio.vorbis;
 
-import module java.base;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
 
 record Ogg(List<byte[]> packets, long length) {
 

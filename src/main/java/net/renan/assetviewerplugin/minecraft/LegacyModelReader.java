@@ -30,7 +30,7 @@ final class LegacyModelReader {
             var statement = chunk.substring(Math.max(chunk.lastIndexOf('{'), chunk.lastIndexOf('}')) + 1).trim();
             try {
                 statement(statement, parts, size);
-            } catch (RuntimeException _) {
+            } catch (RuntimeException ignored) {
             }
         }
 

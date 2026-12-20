@@ -2,33 +2,35 @@ package net.renan.assetviewerplugin.ui.chromium;
 
 import net.mcreator.ui.chromium.WebView;
 
-public final class Bridge {
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 
-    private static final boolean MODERN = hasRequestHandlers();
+public final class Bridge {
 
     private Bridge() {
     }
 
-    public static void attach(WebView view, Scene scene, String root) {
-        if (MODERN)
-            Modern.attach(view, scene);
-        else
-            LegacyBridge.attach(view, scene, root);
-    }
-
-    private static boolean hasRequestHandlers() {
+    public static void attach(WebView view, Scene scene) {
         try {
-            Class.forName("net.mcreator.ui.chromium.RequestHandler", false, WebView.class.getClassLoader());
-            return true;
-        } catch (ClassNotFoundException _) {
-            return false;
+            var type = Class.forName("net.mcreator.ui.chromium.RequestHandler", false, WebView.class.getClassLoader());
+            WebView.class.getMethod("addRequestHandler", type).invoke(view, Proxy.newProxyInstance(
+                    type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> dispatch(scene, proxy, method, args)));
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            LegacyBridge.attach(view, scene);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unsupported MCreator WebView", e);
         }
     }
 
-    private static final class Modern {
-
-        static void attach(WebView view, Scene scene) {
-            view.addRequestHandler(scene::handleRequest);
-        }
+    private static Object dispatch(Scene scene, Object proxy, Method method, Object[] args) throws Throwable {
+        if (method.isDefault())
+            return InvocationHandler.invokeDefault(proxy, method, args);
+        return switch (method.getName()) {
+            case "handleRequest" -> scene.handleRequest((String) args[0]);
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            default -> "AssetViewer";
+        };
     }
 }

@@ -1,6 +1,5 @@
 package net.renan.assetviewerplugin.ui.chromium;
 
-import module java.base;
 import net.mcreator.ui.chromium.WebView;
 import net.renan.assetviewerplugin.util.Log;
 import org.cef.CefClient;
@@ -14,6 +13,9 @@ import org.cef.misc.StringRef;
 import org.cef.network.CefRequest;
 import org.cef.network.CefResponse;
 
+import java.io.IOException;
+import java.io.InputStream;
+
 final class LegacyBridge {
 
     private static final String ORIGIN = "http://mcreator";
@@ -21,8 +23,7 @@ final class LegacyBridge {
     private LegacyBridge() {
     }
 
-    static void attach(WebView view, Scene scene, String root) {
-        var prefix = ORIGIN + root;
+    static void attach(WebView view, Scene scene) {
         var resources = new CefResourceRequestHandlerAdapter() {
             @Override
             public CefResourceHandler getResourceHandler(CefBrowser browser, CefFrame frame, CefRequest request) {
@@ -36,7 +37,7 @@ final class LegacyBridge {
             @Override
             public boolean onBeforeBrowse(CefBrowser browser, CefFrame frame, CefRequest request,
                                           boolean userGesture, boolean isRedirect) {
-                return !request.getURL().startsWith(ORIGIN + "/");
+                return !served(request);
             }
 
             @Override
@@ -44,9 +45,13 @@ final class LegacyBridge {
                                                                        CefRequest request, boolean isNavigation,
                                                                        boolean isDownload, String requestInitiator,
                                                                        BoolRef disableDefaultHandling) {
-                return request.getURL().startsWith(prefix) ? resources : null;
+                return served(request) ? resources : null;
             }
         });
+    }
+
+    private static boolean served(CefRequest request) {
+        return request.getURL().startsWith(ORIGIN + "/");
     }
 
     private static CefClient client(WebView view) {
@@ -115,7 +120,7 @@ final class LegacyBridge {
                     read.set(count);
                     return true;
                 }
-            } catch (IOException _) {
+            } catch (IOException ignored) {
             }
             close();
             return false;
@@ -132,7 +137,7 @@ final class LegacyBridge {
             if (in != null)
                 try {
                     in.close();
-                } catch (IOException _) {
+                } catch (IOException ignored) {
                 }
         }
     }

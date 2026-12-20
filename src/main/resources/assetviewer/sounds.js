@@ -13,6 +13,7 @@ const icons = {
     previous: 'M6 5h2v14H6zm13 0v14l-9-7z',
     next: 'M16 5h2v14h-2zM5 5l9 7-9 7z',
     loop: 'M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z',
+    link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
     mute: 'M4 9v6h4l5 5V4L8 9zm11-1v8a4.5 4.5 0 0 0 0-8z',
     muted: 'M4 9v6h4l5 5V4L8 9zm11.4 0L14 10.4l1.6 1.6-1.6 1.6 1.4 1.4 1.6-1.6 1.6 1.6 1.4-1.4-1.6-1.6 1.6-1.6L18.6 9 17 10.6z'
 };
@@ -52,11 +53,17 @@ const play = button('play', () => 'toggle');
 const stop = button('stop', () => 'stop');
 const next = button('next', () => `play/${(state.index + 1) % files.length}`);
 const loop = button('loop', () => 'loop');
+const link = button('link', () => 'link');
 const mute = button('mute', () => 'mute');
-const volume = slider('volume', 0, 100, 1), pitch = slider('pitch', 50, 200, 5);
-const volumeText = el('output'), pitchText = el('output');
-const reset = el('button', {onclick: () => send('pitch/100')}, pitchText);
-label(reset, `${labels.pitch}: 1.00×`);
+const volume = slider('volume', 0, 100, 1), speed = slider('speed', 50, 200, 5), pitch = slider('pitch', 50, 200, 5);
+const volumeText = el('output'), speedText = el('output'), pitchText = el('output');
+const reset = (name, text) => {
+    const node = el('button', {onclick: () => send(`${name}/100`)}, text);
+    label(node, `${labels[name]}: 1.00×`);
+    return node;
+};
+const speedReset = reset('speed', speedText);
+const caption = key => el('span', {textContent: labels[key]});
 const list = el('ul', {hidden: files.length < 2}, ...files.map((name, i) =>
     el('li', {}, el('button', {textContent: name, onclick: () => send(`play/${i}`)}))));
 previous.hidden = next.hidden = files.length < 2;
@@ -64,9 +71,11 @@ previous.hidden = next.hidden = files.length < 2;
 document.body.append(
     canvas,
     el('div', {className: 'row between'}, clock, info),
-    el('div', {className: 'row'}, previous, play, stop, next, loop),
-    el('div', {className: 'row'}, mute, volume, volumeText),
-    el('div', {className: 'row'}, el('span', {textContent: labels.pitch}), pitch, reset),
+    el('div', {className: 'row'}, previous, play, stop, next, loop, link),
+    el('div', {className: 'params'},
+        mute, volume, volumeText,
+        caption('speed'), speed, speedReset,
+        caption('pitch'), pitch, reset('pitch', pitchText)),
     note, list);
 
 function draw() {
@@ -99,9 +108,13 @@ function render(next) {
     icon(mute, state.muted ? 'muted' : 'mute');
     mute.ariaPressed = state.muted;
     loop.ariaPressed = state.loop;
+    link.ariaPressed = state.linked;
+    speed.disabled = speedReset.disabled = state.linked;
     if (!volume.matches(':active')) volume.value = state.volume;
+    if (!speed.matches(':active')) speed.value = state.speed;
     if (!pitch.matches(':active')) pitch.value = state.pitch;
     volumeText.value = `${state.muted ? 0 : state.volume}%`;
+    speedText.value = `${(state.speed / 100).toFixed(2)}×`;
     pitchText.value = `${(state.pitch / 100).toFixed(2)}×`;
     clock.textContent = `${time(sound.position)} / ${time(sound.length)}`;
     info.textContent = sound.rate

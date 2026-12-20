@@ -1,8 +1,11 @@
 package net.renan.assetviewerplugin.audio;
 
-import module java.base;
 import net.renan.assetviewerplugin.audio.vorbis.OggVorbis;
 import net.renan.assetviewerplugin.util.Log;
+
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 final class Pcm {
 

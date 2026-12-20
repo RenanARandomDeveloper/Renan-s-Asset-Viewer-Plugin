@@ -382,7 +382,14 @@ body.sounds {
     font-variant-numeric: tabular-nums;
 }
 
-.sounds .row button {
+.sounds .params {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+}
+
+.sounds .row button, .sounds .params button {
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -403,7 +410,7 @@ body.sounds {
     accent-color: var(--interfaceAccentColor, #93c54b);
 }
 
-.sounds output, .sounds .row > span {
+.sounds output, .sounds .row > span, .sounds .params > span {
     min-width: 40px;
     font-variant-numeric: tabular-nums;
 }
